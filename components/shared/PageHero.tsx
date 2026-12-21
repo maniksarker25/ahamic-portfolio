@@ -3,8 +3,7 @@ import Link from 'next/link';
 import { ChevronRightIcon } from 'lucide-react';
 import { Aurora } from './Aurora';
 import { Eyebrow } from './Section';
-
-type Crumb = {label: string;to?: string;};
+import { breadcrumbJsonLd, jsonLdHtml, type Crumb } from '@/lib/seo';
 
 type PageHeroProps = {
   eyebrow?: string;
@@ -19,6 +18,7 @@ export function PageHero({ eyebrow, title, subtitle, crumbs }: PageHeroProps) {
       <div className="absolute inset-0 bg-grid bg-grid-fade" aria-hidden />
       <Aurora />
       <div className="relative z-10 mx-auto w-full max-w-container px-6 text-center">
+        {crumbs && <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdHtml(breadcrumbJsonLd(crumbs))} />}
         {crumbs &&
         <nav aria-label="Breadcrumb" className="mb-6">
             <ol className="flex items-center justify-center gap-1.5 text-xs text-muted">

@@ -2,12 +2,11 @@ import type { Metadata, Viewport } from 'next';
 import { Inter, Space_Grotesk } from 'next/font/google';
 import './globals.css';
 import { getSettings } from '@/lib/data';
+import { SITE_URL } from '@/lib/seo';
 
 // Self-hosted at build time: no render-blocking request to Google, no layout shift.
 const inter = Inter({ subsets: ['latin'], variable: '--font-sans', display: 'swap' });
 const spaceGrotesk = Space_Grotesk({ subsets: ['latin'], variable: '--font-display', display: 'swap' });
-
-const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.ahamicsolutions.com').replace(/\/$/, '');
 
 export async function generateMetadata(): Promise<Metadata> {
   const s = await getSettings();

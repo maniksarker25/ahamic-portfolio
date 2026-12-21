@@ -21,8 +21,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const post = await getBySlug('blog', slug);
   if (!post) return {};
-  const meta = pageMetadata({ title: post.title, description: post.excerpt, path: `/blog/${post.slug}`, image: post.cover });
-  return { ...meta, openGraph: { ...meta.openGraph, type: 'article', publishedTime: post.date } };
+  const meta = await pageMetadata({ title: post.title, description: post.excerpt, path: `/blog/${post.slug}`, image: post.cover, type: 'article' });
+  return { ...meta, openGraph: { ...meta.openGraph, type: 'article', publishedTime: post.date, modifiedTime: post.updatedAt } };
 }
 
 export default async function BlogPostPage({ params }: Props) {

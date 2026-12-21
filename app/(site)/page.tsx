@@ -14,12 +14,18 @@ import { Testimonials } from '@/components/sections/Testimonials';
 import { FAQ } from '@/components/sections/FAQ';
 import { BlogPreview } from '@/components/sections/BlogPreview';
 import { CTA } from '@/components/sections/CTA';
-import { getPublished } from '@/lib/data';
+import { getPublished, getSettings } from '@/lib/data';
+import { pageMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = {
-  alternates: { canonical: '/' },
-  openGraph: { url: '/' }
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const s = await getSettings();
+  return pageMetadata({
+    title: s.seoTitle || `${s.siteName} — ${s.tagline}`,
+    absoluteTitle: true,
+    description: s.seoDescription || s.subline,
+    path: '/'
+  });
+}
 
 export default async function Home() {
   const countries = await getPublished('countries');

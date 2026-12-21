@@ -7,11 +7,13 @@ import { BookingForm } from '@/components/forms/BookingForm';
 import { pageMetadata } from '@/lib/seo';
 import { getSettings } from '@/lib/data';
 
-export const metadata = pageMetadata({
-  title: 'Book a Free Consultation',
-  description: 'Book a free 30-minute call with a senior lead — honest feedback on your idea or roadmap and clear next steps.',
-  path: '/book'
-});
+export function generateMetadata() {
+  return pageMetadata({
+    title: 'Book a Free Consultation',
+    description: 'Book a free 30-minute call with a senior lead — honest feedback on your idea or roadmap and clear next steps.',
+    path: '/book'
+  });
+}
 
 const included = [
 'A 30-minute call with a senior lead',

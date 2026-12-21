@@ -12,7 +12,7 @@ import { FAQ } from '@/components/sections/FAQ';
 import { CTA } from '@/components/sections/CTA';
 import { getBySlug, getPublished, getSettings } from '@/lib/data';
 import { ServiceIcon } from '@/lib/content/icons';
-import { pageMetadata } from '@/lib/seo';
+import { jsonLdHtml, pageMetadata, SITE_URL } from '@/lib/seo';
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -37,8 +37,22 @@ export default async function ServiceDetail({ params }: Props) {
   const service = await getBySlug('services', slug);
   if (!service) notFound();
 
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Service',
+    name: service.title,
+    serviceType: service.title,
+    category: service.category,
+    description: service.overview || service.blurb,
+    url: `${SITE_URL}/services/${service.slug}`,
+    provider: { '@id': `${SITE_URL}/#organization` },
+    areaServed: 'Worldwide',
+    ...(service.image ? { image: service.image.url } : {})
+  };
+
   return (
     <>
+      <script type="application/ld+json" dangerouslySetInnerHTML={jsonLdHtml(jsonLd)} />
       <PageHero
         crumbs={[{ label: 'Home', to: '/' }, { label: 'Services', to: '/services' }, { label: service.title }]}
         eyebrow={service.category}

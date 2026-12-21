@@ -11,11 +11,13 @@ import { readingTime } from '@/lib/markdown';
 import { pageMetadata } from '@/lib/seo';
 
 export async function generateMetadata() {
-  const s = await getSettings();
+  const [s, posts] = await Promise.all([getSettings(), getPublishedBlog()]);
   return pageMetadata({
     title: 'Blog',
     description: `Practical writing on design, engineering, and shipping software, from the ${s.siteName} team.`,
-    path: '/blog'
+    path: '/blog',
+    // An empty listing is thin content: keep it out of search results until there are posts.
+    noIndex: posts.length === 0
   });
 }
 

@@ -7,8 +7,8 @@ type Entry = MetadataRoute.Sitemap[number];
 export const revalidate = 3600;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const [services, projects, posts, legal, jobs] = await Promise.all([
-    getPublished('services'), getPublished('projects'), getPublished('blog'), getPublished('legal'), getPublished('jobs')
+  const [services, projects, posts, legal, jobs, plans] = await Promise.all([
+    getPublished('services'), getPublished('projects'), getPublished('blog'), getPublished('legal'), getPublished('jobs'), getPublished('pricing')
   ]);
   const page = (path: string, priority: number, changeFrequency: Entry['changeFrequency'] = 'monthly', lastModified?: string): Entry => ({
     url: `${SITE_URL}${path}`,
@@ -22,7 +22,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     page('/services', 0.9),
     page('/portfolio', 0.9),
     page('/about', 0.8),
-    page('/pricing', 0.8),
+    // Listings without published content are noindex, so they stay out of the sitemap too.
+    ...(plans.length ? [page('/pricing', 0.8)] : []),
     page('/contact', 0.8),
     page('/book', 0.7),
     ...(posts.length ? [page('/blog', 0.6, 'weekly')] : []),

@@ -4,12 +4,14 @@ import { Aurora } from '@/components/shared/Aurora';
 import { MagneticButton } from '@/components/shared/MagneticButton';
 import { pageMetadata } from '@/lib/seo';
 
-export const metadata = pageMetadata({
-  title: 'Thank You',
-  description: 'We have received your message and will be in touch within one business day.',
-  path: '/thank-you',
-  noIndex: true
-});
+export function generateMetadata() {
+  return pageMetadata({
+    title: 'Thank You',
+    description: 'We have received your message and will be in touch within one business day.',
+    path: '/thank-you',
+    noIndex: true
+  });
+}
 
 const delay = (s: number) => ({ animationDelay: `${s}s`, ['--fade-y' as string]: '16px' }) as React.CSSProperties;
 

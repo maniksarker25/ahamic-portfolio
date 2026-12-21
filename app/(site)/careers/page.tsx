@@ -8,8 +8,13 @@ import { getPublished, getSettings } from '@/lib/data';
 import { pageMetadata } from '@/lib/seo';
 
 export async function generateMetadata() {
-  const s = await getSettings();
-  return pageMetadata({ title: 'Careers', description: `Join ${s.siteName} — open positions and how to apply.`, path: '/careers' });
+  const [s, jobs] = await Promise.all([getSettings(), getPublished('jobs')]);
+  return pageMetadata({
+    title: 'Careers',
+    description: `Join ${s.siteName} — open positions and how to apply.`,
+    path: '/careers',
+    noIndex: jobs.length === 0 // thin content until there is an opening
+  });
 }
 
 export default async function Careers() {

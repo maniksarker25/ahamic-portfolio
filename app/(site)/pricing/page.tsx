@@ -11,11 +11,12 @@ import { cn } from '@/lib/cn';
 import { pageMetadata } from '@/lib/seo';
 
 export async function generateMetadata() {
-  const s = await getSettings();
+  const [s, plans] = await Promise.all([getSettings(), getPublished('pricing')]);
   return pageMetadata({
     title: 'Pricing',
     description: `Ways to work with ${s.siteName} — clear scopes, transparent pricing, no surprises.`,
-    path: '/pricing'
+    path: '/pricing',
+    noIndex: plans.length === 0 // thin content until plans are published
   });
 }
 
