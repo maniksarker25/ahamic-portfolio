@@ -42,8 +42,9 @@ export default async function Contact() {
         subtitle="Share a few details and we will get back within one business day with clear next steps." />
 
       <Section className="pt-16">
-        <div className="grid gap-10 lg:grid-cols-12">
-          <div className="lg:col-span-5">
+        {/* grid-cols-1 = minmax(0,1fr): without it the implicit column grows to fit the longest word (an email) and overflows on phones */}
+        <div className="grid grid-cols-1 gap-10 lg:grid-cols-12">
+          <div className="min-w-0 lg:col-span-5">
             <div className="space-y-4">
               {cards.map((c) => {
                 const inner =
@@ -51,7 +52,7 @@ export default async function Contact() {
                     <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent/15 text-accent-soft">{c.icon}</span>
                     <div className="min-w-0">
                       <p className="text-xs uppercase tracking-wider text-muted">{c.label}</p>
-                      <p className="mt-0.5 truncate font-medium text-ink">{c.value}</p>
+                      <p className="mt-0.5 font-medium text-ink [overflow-wrap:anywhere]">{c.value}</p>
                     </div>
                   </div>;
                 return c.href ?
@@ -74,7 +75,7 @@ export default async function Contact() {
             }
           </div>
 
-          <div className="lg:col-span-7">
+          <div className="min-w-0 lg:col-span-7">
             <Reveal>
               <ContactForm budgets={s.budgetOptions} />
             </Reveal>

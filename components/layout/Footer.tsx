@@ -46,12 +46,12 @@ export async function Footer() {
     <footer className="relative w-full overflow-hidden border-t border-slate-200 bg-slate-100/80 text-slate-600">
       <div className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-accent/40 to-transparent" />
       <div className="mx-auto w-full max-w-container px-6 py-20">
-        <div className="grid gap-12 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
           <div className="lg:col-span-4">
             <Logo variant="light" image={s.logo} siteName={s.siteName} />
             <p className="mt-5 max-w-sm text-sm leading-relaxed text-slate-500">{s.subline}</p>
             <address className="mt-6 flex flex-col gap-2 text-sm not-italic text-slate-500">
-              {s.email && <a href={`mailto:${s.email}`} className="transition-colors hover:text-accent">{s.email}</a>}
+              {s.email && <a href={`mailto:${s.email}`} className="transition-colors [overflow-wrap:anywhere] hover:text-accent">{s.email}</a>}
               {s.phone && <a href={`tel:${s.phoneIntl || s.phone}`} className="transition-colors hover:text-accent">{s.phone}</a>}
               {s.address && <span>{s.address}</span>}
             </address>

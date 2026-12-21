@@ -35,7 +35,7 @@ export function PortfolioFilter({ projects }: { projects: Project[] }) {
         </div>
       }
 
-      <motion.div layout className="grid gap-6 md:grid-cols-2">
+      <motion.div layout className="grid grid-cols-1 gap-6 md:grid-cols-2">
         <AnimatePresence mode="popLayout">
           {filtered.map((project) =>
           <motion.div

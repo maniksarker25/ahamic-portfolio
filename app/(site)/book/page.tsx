@@ -32,7 +32,7 @@ export default async function Book() {
         subtitle="No sales script. Just a focused conversation about where you want to go and how to get there." />
 
       <Section className="pt-16">
-        <div className="grid gap-8 lg:grid-cols-12">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
           <div className="lg:col-span-5">
             <div className="gradient-border rounded-3xl p-8">
               <span className="grid h-12 w-12 place-items-center rounded-xl bg-accent/15 text-accent-soft">

@@ -20,7 +20,7 @@ export function NewsletterForm() {
 
   return (
     <div className="mt-5 w-full max-w-md md:mt-0">
-      <form onSubmit={submitWithoutReset(action)} className="relative flex gap-2">
+      <form onSubmit={submitWithoutReset(action)} className="relative flex flex-col gap-2 sm:flex-row">
         <Honeypot />
         <label htmlFor="newsletter" className="sr-only">Email address</label>
         <input
@@ -30,12 +30,12 @@ export function NewsletterForm() {
           required
           autoComplete="email"
           placeholder="you@company.com"
-          className="w-full rounded-full border border-slate-200 bg-slate-50 px-5 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-accent focus:bg-white focus:outline-none" />
+          className="w-full min-w-0 rounded-full border border-slate-200 bg-slate-50 px-5 py-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-accent focus:bg-white focus:outline-none" />
 
         <button
           type="submit"
           disabled={pending}
-          className="flex shrink-0 items-center gap-1.5 rounded-full bg-accent px-5 py-3 text-sm font-medium text-white shadow-md shadow-blue-500/20 transition-colors hover:bg-blue-600 disabled:opacity-60">
+          className="flex shrink-0 items-center justify-center gap-1.5 rounded-full bg-accent px-5 py-3 text-sm font-medium text-white shadow-md shadow-blue-500/20 transition-colors hover:bg-blue-600 disabled:opacity-60">
 
           {pending ? <Loader2Icon className="h-4 w-4 animate-spin" /> : <>Subscribe <ArrowUpRightIcon className="h-4 w-4" /></>}
         </button>

@@ -9,7 +9,7 @@ export async function WhyChooseUs() {
   if (!why.length) return null;
   return (
     <Section>
-      <div className="grid gap-12 lg:grid-cols-12 lg:gap-16">
+      <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-16">
         <div className="lg:col-span-5">
           <SectionHeading
             align="left"
