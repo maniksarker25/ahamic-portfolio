@@ -1,57 +1,23 @@
-'use client';
-
-
-
-
-
-
-
-import React, { useState } from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { PlusIcon } from 'lucide-react';
+import React from 'react';
 import { Section, SectionHeading } from '../shared/Section';
-import { FAQS } from '../../constants/site';
+import { FAQList } from './FAQList';
+import { getPublished } from '@/lib/data';
 
-export function FAQ() {
-  const [open, setOpen] = useState<number | null>(0);
+export async function FAQ() {
+  const faqs = await getPublished('faqs');
+  if (!faqs.length) return null;
+
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: faqs.map((f) => ({ '@type': 'Question', name: f.question, acceptedAnswer: { '@type': 'Answer', text: f.answer } }))
+  };
+
   return (
     <Section id="faq" className="scroll-mt-24">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }} />
       <SectionHeading eyebrow="FAQ" title="Answers, upfront" />
-      <div className="mx-auto mt-14 max-w-3xl">
-        {FAQS.map((faq, i) => {
-          const isOpen = open === i;
-          return (
-            <div key={faq.q} className="border-b border-border">
-              <button
-                onClick={() => setOpen(isOpen ? null : i)}
-                type="button"
-                className="flex w-full items-center justify-between gap-4 py-6 text-left"
-                aria-expanded={isOpen}
-                aria-controls={`faq-panel-${i}`}>
-                
-                <span className="font-display text-base font-medium text-ink md:text-lg">{faq.q}</span>
-                <motion.span animate={{ rotate: isOpen ? 45 : 0 }} className="shrink-0 text-accent-soft">
-                  <PlusIcon className="h-5 w-5" />
-                </motion.span>
-              </button>
-              <AnimatePresence initial={false}>
-                {isOpen &&
-                <motion.div
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: 'auto', opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
-                  id={`faq-panel-${i}`}
-                  className="overflow-hidden">
-                  
-                    <p className="pb-6 text-sm leading-relaxed text-muted md:text-base">{faq.a}</p>
-                  </motion.div>
-                }
-              </AnimatePresence>
-            </div>);
-
-        })}
-      </div>
+      <FAQList faqs={faqs.map((f) => ({ q: f.question, a: f.answer }))} />
     </Section>);
 
 }

@@ -5,12 +5,13 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { motion, AnimatePresence } from 'framer-motion';
 import { MenuIcon, XIcon, ArrowUpRightIcon } from 'lucide-react';
-import { NAV_LINKS } from '../../constants/site';
+import { NAV_LINKS } from '../../constants/nav';
+import type { ImageValue } from '../../lib/content/types';
 import { Logo } from './Logo';
 import { MagneticButton } from '../shared/MagneticButton';
 import { cn } from '../../lib/cn';
 
-export function Navbar() {
+export function Navbar({ logo, siteName }: { logo: ImageValue | null; siteName: string }) {
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
@@ -47,7 +48,7 @@ export function Navbar() {
           scrolled ? 'border-slate-300/80 shadow-[0_8px_30px_-5px_rgba(15,23,42,0.1)] bg-white/90' : ''
         )}>
         
-        <Logo variant="light" />
+        <Logo variant="light" image={logo} siteName={siteName} />
 
         <ul className="hidden items-center gap-1 md:flex">
           {NAV_LINKS.map((link) => {

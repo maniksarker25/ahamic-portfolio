@@ -2,22 +2,23 @@ import React from 'react';
 import { CheckIcon } from 'lucide-react';
 import { Section, SectionHeading } from '../shared/Section';
 import { Reveal } from '../shared/Reveal';
-import { WHY } from '../../constants/site';
+import { getSettings } from '@/lib/data';
 
-export function WhyChooseUs() {
+export async function WhyChooseUs() {
+  const { why, siteName } = await getSettings();
+  if (!why.length) return null;
   return (
     <Section>
       <div className="grid gap-12 lg:grid-cols-12 lg:gap-16">
         <div className="lg:col-span-5">
           <SectionHeading
             align="left"
-            eyebrow="Why Ahamic"
+            eyebrow={`Why ${siteName.split(' ')[0]}`}
             title={<>The partner you wish<br />you had hired first.</>}
-            subtitle="We are the small, senior team that behaves like an extension of yours — obsessed with quality, honest about tradeoffs, and accountable to outcomes." />
-          
+            subtitle="A focused team that behaves like an extension of yours — careful about quality, honest about tradeoffs, and accountable to outcomes." />
         </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:col-span-7">
-          {WHY.map((item, i) =>
+          {why.map((item, i) =>
           <Reveal key={item.title} delay={i * 0.08}>
               <div className="gradient-border h-full rounded-3xl p-7 transition-transform duration-300 hover:-translate-y-1">
                 <span className="grid h-10 w-10 place-items-center rounded-xl bg-accent/15 text-accent-soft">

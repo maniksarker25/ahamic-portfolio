@@ -3,8 +3,7 @@
 import React from 'react';
 import Image from 'next/image';
 import { motion } from 'framer-motion';
-import { IMAGES } from '../../constants/images';
-import { STATS as SITE_STATS } from '../../constants/site';
+import type { ImageValue, Settings } from '../../lib/content/types';
 
 /*
   TeamGridShowcase — staggered "arch" mosaic shown under the hero CTAs.
@@ -18,23 +17,15 @@ import { STATS as SITE_STATS } from '../../constants/site';
 
   Mobile / tablet (<lg): a simpler two-column version with the same styling.
 
-  To change photos, edit PHOTOS below (add files to /public and register them in constants/images.ts).
-  The four stat cards show the same numbers as the Stats section (constants/site.ts → STATS).
+  Photos and the four stat cards come from Admin → Settings (hero photos, stats).
 */
 
 const DESIGN_W = 1861;
 const DESIGN_H = 592;
 
-/* ── Photos ─────────────────────────────────────────────────────────────── */
-const SRC = {
-  dev: IMAGES.TEAM_DEV.src,
-  designer: IMAGES.TEAM_DESIGNER.src,
-  pair: IMAGES.TEAM_PAIR.src,
-  team: IMAGES.TEAM_COLLABORATION.src,
-};
-
+/* ── Photos & stats come from Admin → Settings → Home hero / Home sections ── */
 interface Photo {
-  src: string;
+  src: string | null;
   alt: string;
   /** focal point, used for both object-position and zoom origin */
   pos?: string;
@@ -42,62 +33,66 @@ interface Photo {
   zoom?: number;
 }
 
-const PHOTOS: Record<string, Photo> = {
-  leftTall:    { src: SRC.dev,      alt: 'Developer working at his desk', pos: '70% 50%' },
-  leftWide:    { src: SRC.team,     alt: 'Team planning session',         pos: 'center 60%' },
-  portraitA:   { src: SRC.designer, alt: 'Product designer',              pos: '50% 38%', zoom: 1.6 },
-  centerTall:  { src: SRC.pair,     alt: 'Engineers reviewing code',      pos: '55% 60%' },
-  smallWide:   { src: SRC.team,     alt: 'Engineers discussing',          pos: '78% 45%', zoom: 1.5 },
-  portraitB:   { src: SRC.pair,     alt: 'Software engineer',             pos: '92% 45%', zoom: 2 },
-  rightWide:   { src: SRC.team,     alt: 'Team collaborating on laptops', pos: '30% 60%', zoom: 1.5 },
-  rightTall:   { src: SRC.designer, alt: 'Team member at work',           pos: '50% 50%' },
-  rightSquare: { src: SRC.dev,      alt: 'Developer coding',              pos: '68% 48%', zoom: 1.7 },
-};
-
-/* ── Stats ──────────────────────────────────────────────────────────────── */
 type Stat = { label: string; value: string; bg: string };
-
-/** Card for one entry of constants/site.ts → STATS (matched by label). */
-function stat(label: string, bg: string): Stat {
-  const s = SITE_STATS.find((x) => x.label === label);
-  return { label, value: s ? `${s.value}${s.suffix}` : '—', bg };
-}
-
-const STATS = {
-  team:         stat('Team members', '#cfe9fb'),
-  projects:     stat('Projects completed', '#fdd8ef'),
-  experience:   stat('Years experience', '#d7fbe8'),
-  satisfaction: stat('Client satisfaction', '#dcd5fd'),
-};
-
 type Corner = 'tl' | 'tr';
 
-/* ── Desktop layout (design-space pixels) ───────────────────────────────── */
 type Tile =
   | { kind: 'photo'; photo: Photo; x: number; y: number; w: number; h: number; corner: Corner; r: number; col: number }
   | { kind: 'stat'; stat: Stat; x: number; y: number; w: number; h: number; corner: Corner; r: number; col: number };
 
-const TILES: Tile[] = [
-  // col 1–2
-  { kind: 'photo', photo: PHOTOS.leftTall,  x: 0,    y: 0,   w: 229, h: 356, corner: 'tl', r: 80,  col: 0 },
-  { kind: 'stat',  stat: STATS.team,         x: 245,  y: 148, w: 201, h: 208, corner: 'tr', r: 110, col: 1 },
-  { kind: 'photo', photo: PHOTOS.leftWide,  x: 0,    y: 373, w: 458, h: 219, corner: 'tr', r: 80,  col: 0 },
-  // col 3
-  { kind: 'photo', photo: PHOTOS.portraitA, x: 478,  y: 182, w: 214, h: 177, corner: 'tr', r: 90,  col: 2 },
-  { kind: 'stat',  stat: STATS.projects,    x: 478,  y: 376, w: 214, h: 216, corner: 'tr', r: 120, col: 2 },
-  // col 4 (centre)
-  { kind: 'photo', photo: PHOTOS.centerTall,x: 712,  y: 151, w: 235, h: 441, corner: 'tr', r: 110, col: 3 },
-  // col 5
-  { kind: 'stat',  stat: STATS.experience,  x: 967,  y: 241, w: 214, h: 208, corner: 'tl', r: 110, col: 4 },
-  { kind: 'photo', photo: PHOTOS.smallWide, x: 967,  y: 466, w: 214, h: 126, corner: 'tr', r: 60,  col: 4 },
-  // col 6
-  { kind: 'photo', photo: PHOTOS.portraitB, x: 1201, y: 135, w: 223, h: 187, corner: 'tl', r: 90,  col: 5 },
-  { kind: 'stat',  stat: STATS.satisfaction, x: 1440, y: 113, w: 190, h: 209, corner: 'tr', r: 100, col: 5 },
-  { kind: 'photo', photo: PHOTOS.rightWide, x: 1201, y: 339, w: 429, h: 253, corner: 'tr', r: 80,  col: 5 },
-  // col 7
-  { kind: 'photo', photo: PHOTOS.rightTall,  x: 1650, y: 16,  w: 211, h: 349, corner: 'tl', r: 100, col: 6 },
-  { kind: 'photo', photo: PHOTOS.rightSquare,x: 1650, y: 382, w: 211, h: 210, corner: 'tr', r: 70,  col: 6 },
-];
+const STAT_BG = ['#cfe9fb', '#fdd8ef', '#d7fbe8', '#dcd5fd'];
+
+/** Builds the mosaic from the four hero photos (portrait ×3, landscape ×1) and the first four stats. */
+function buildLayout(images: (ImageValue | null)[], stats: Settings['stats']) {
+  const [img1, img2, img3, img4] = images;
+  const ph = (img: ImageValue | null | undefined, alt: string, pos?: string, zoom?: number): Photo =>
+    ({ src: img?.url ?? null, alt: img?.alt || alt, pos, zoom });
+  const st = (i: number): Stat => {
+    const x = stats[i];
+    return { label: x?.label ?? '', value: x ? `${x.value}${x.suffix}` : '', bg: STAT_BG[i] };
+  };
+
+  const PHOTOS = {
+    leftTall: ph(img1, 'Developer at work', '70% 50%'),
+    leftWide: ph(img4, 'Team planning session', 'center 60%'),
+    portraitA: ph(img2, 'Product designer', '50% 38%', 1.6),
+    centerTall: ph(img3, 'Engineers reviewing code', '55% 60%'),
+    smallWide: ph(img4, 'Engineers discussing', '78% 45%', 1.5),
+    portraitB: ph(img3, 'Software engineer', '92% 45%', 2),
+    rightWide: ph(img4, 'Team collaborating', '30% 60%', 1.5),
+    rightTall: ph(img2, 'Team member at work', '50% 50%'),
+    rightSquare: ph(img1, 'Developer coding', '68% 48%', 1.7)
+  };
+  const STATS = { team: st(0), projects: st(1), experience: st(2), satisfaction: st(3) };
+
+  const tiles: Tile[] = [
+    { kind: 'photo', photo: PHOTOS.leftTall, x: 0, y: 0, w: 229, h: 356, corner: 'tl', r: 80, col: 0 },
+    { kind: 'stat', stat: STATS.team, x: 245, y: 148, w: 201, h: 208, corner: 'tr', r: 110, col: 1 },
+    { kind: 'photo', photo: PHOTOS.leftWide, x: 0, y: 373, w: 458, h: 219, corner: 'tr', r: 80, col: 0 },
+    { kind: 'photo', photo: PHOTOS.portraitA, x: 478, y: 182, w: 214, h: 177, corner: 'tr', r: 90, col: 2 },
+    { kind: 'stat', stat: STATS.projects, x: 478, y: 376, w: 214, h: 216, corner: 'tr', r: 120, col: 2 },
+    { kind: 'photo', photo: PHOTOS.centerTall, x: 712, y: 151, w: 235, h: 441, corner: 'tr', r: 110, col: 3 },
+    { kind: 'stat', stat: STATS.experience, x: 967, y: 241, w: 214, h: 208, corner: 'tl', r: 110, col: 4 },
+    { kind: 'photo', photo: PHOTOS.smallWide, x: 967, y: 466, w: 214, h: 126, corner: 'tr', r: 60, col: 4 },
+    { kind: 'photo', photo: PHOTOS.portraitB, x: 1201, y: 135, w: 223, h: 187, corner: 'tl', r: 90, col: 5 },
+    { kind: 'stat', stat: STATS.satisfaction, x: 1440, y: 113, w: 190, h: 209, corner: 'tr', r: 100, col: 5 },
+    { kind: 'photo', photo: PHOTOS.rightWide, x: 1201, y: 339, w: 429, h: 253, corner: 'tr', r: 80, col: 5 },
+    { kind: 'photo', photo: PHOTOS.rightTall, x: 1650, y: 16, w: 211, h: 349, corner: 'tl', r: 100, col: 6 },
+    { kind: 'photo', photo: PHOTOS.rightSquare, x: 1650, y: 382, w: 211, h: 210, corner: 'tr', r: 70, col: 6 }];
+
+  const mobile = [
+    { type: 'photo', photo: PHOTOS.leftTall, corner: 'tl' as Corner, h: 'h-56' },
+    { type: 'stat', stat: STATS.team, corner: 'tr' as Corner, h: 'h-56' },
+    { type: 'photo', photo: PHOTOS.centerTall, corner: 'tr' as Corner, h: 'h-56' },
+    { type: 'stat', stat: STATS.projects, corner: 'tr' as Corner, h: 'h-48' },
+    { type: 'photo', photo: PHOTOS.rightTall, corner: 'tl' as Corner, h: 'h-48' },
+    { type: 'stat', stat: STATS.experience, corner: 'tl' as Corner, h: 'h-48' },
+    { type: 'photo', photo: PHOTOS.portraitA, corner: 'tr' as Corner, h: 'h-44' },
+    { type: 'stat', stat: STATS.satisfaction, corner: 'tr' as Corner, h: 'h-44' },
+    { type: 'photo', photo: PHOTOS.leftWide, corner: 'tl' as Corner, h: 'h-44' }];
+
+  return { tiles, mobile };
+}
 
 const pctX = (v: number) => `${(v / DESIGN_W) * 100}%`;
 const pctY = (v: number) => `${(v / DESIGN_H) * 100}%`;
@@ -113,6 +108,7 @@ function radius(corner: Corner, big: string, small = '4px') {
 /** `sizes` tells the browser which resized version to download for this tile. */
 function PhotoFill({ photo, sizes }: { photo: Photo; sizes: string }) {
   const zoom = photo.zoom ?? 1;
+  if (!photo.src) return <div className="h-full w-full bg-gradient-to-br from-blue-100 to-sky-50" aria-hidden />;
   return (
     <Image
       src={photo.src}
@@ -158,7 +154,8 @@ function StatFill({
 }
 
 /* ══════════════════════════════════════════════════════════════════════════ */
-export function TeamGridShowcase() {
+export function TeamGridShowcase({ images, stats }: { images: (ImageValue | null)[]; stats: Settings['stats'] }) {
+  const { tiles, mobile } = buildLayout(images, stats);
   return (
     <>
       {/* ━━━━━━━━━━━━━━━━  DESKTOP  (lg and above)  ━━━━━━━━━━━━━━━━━━━━━━━ */}
@@ -167,7 +164,7 @@ export function TeamGridShowcase() {
           className="relative w-full"
           style={{ aspectRatio: `${DESIGN_W} / ${DESIGN_H}`, containerType: 'inline-size' }}
         >
-          {TILES.map((t, i) => (
+          {tiles.map((t, i) => (
             <motion.div
               key={i}
               initial={{ opacity: 0, y: 40 }}
@@ -205,17 +202,7 @@ export function TeamGridShowcase() {
         transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
         className="grid w-full grid-cols-2 gap-3 px-4 pb-12 sm:grid-cols-3 lg:hidden"
       >
-        {[
-          { type: 'photo', photo: PHOTOS.leftTall,   corner: 'tl' as Corner, h: 'h-56' },
-          { type: 'stat',  stat: STATS.team,         corner: 'tr' as Corner, h: 'h-56' },
-          { type: 'photo', photo: PHOTOS.centerTall, corner: 'tr' as Corner, h: 'h-56' },
-          { type: 'stat',  stat: STATS.projects,     corner: 'tr' as Corner, h: 'h-48' },
-          { type: 'photo', photo: PHOTOS.rightTall,  corner: 'tl' as Corner, h: 'h-48' },
-          { type: 'stat',  stat: STATS.experience,   corner: 'tl' as Corner, h: 'h-48' },
-          { type: 'photo', photo: PHOTOS.portraitA,  corner: 'tr' as Corner, h: 'h-44' },
-          { type: 'stat',  stat: STATS.satisfaction, corner: 'tr' as Corner, h: 'h-44' },
-          { type: 'photo', photo: PHOTOS.leftWide,   corner: 'tl' as Corner, h: 'h-44' },
-        ].map((t, i) => (
+        {mobile.map((t, i) => (
           <div
             key={i}
             className={`group relative overflow-hidden ${t.h} ${i === 8 ? 'col-span-2 sm:col-span-1' : ''}`}

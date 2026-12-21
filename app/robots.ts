@@ -1,10 +1,10 @@
 import type { MetadataRoute } from 'next';
-import { SITE } from '../constants/site';
+import { SITE_URL } from '@/lib/seo';
 
 export default function robots(): MetadataRoute.Robots {
   return {
-    rules: { userAgent: '*', allow: '/', disallow: ['/thank-you'] },
-    sitemap: `${SITE.url}/sitemap.xml`,
-    host: SITE.url
+    rules: { userAgent: '*', allow: '/', disallow: ['/thank-you', '/admin-dashboard'] },
+    sitemap: `${SITE_URL}/sitemap.xml`,
+    host: SITE_URL
   };
 }

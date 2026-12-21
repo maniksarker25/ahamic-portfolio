@@ -3,45 +3,34 @@
 import React, { useEffect, useState } from 'react';
 import { Section } from '../shared/Section';
 import { Reveal } from '../shared/Reveal';
-import { GlobeIcon, SparklesIcon, UsersIcon } from 'lucide-react';
+import { GlobeIcon, UsersIcon } from 'lucide-react';
+
+import type { Country } from '@/lib/content/types';
 
 interface ClientCountry {
   id: string;
   name: string;
   flag: string;
-  x: number;
-  y: number;
-  clients: number;
+  /** Marker position in SVG map units; null = computed from the country's shape. */
+  x: number | null;
+  y: number | null;
+  clients: number | null;
   text: string;
   region: string;
 }
 
-const CLIENT_COUNTRIES: ClientCountry[] = [
-  { id: 'us', name: 'United States', flag: '🇺🇸', x: 180, y: 390, clients: 14, text: 'Serving enterprise fintech & healthcare clients.', region: 'North America' },
-  { id: 'ca', name: 'Canada', flag: '🇨🇦', x: 200, y: 320, clients: 4, text: 'Delivering operational logistics systems.', region: 'North America' },
-  { id: 'mx', name: 'Mexico', flag: '🇲🇽', x: 160, y: 460, clients: 2, text: 'Logistics integrations.', region: 'North America' },
-  { id: 'gb', name: 'United Kingdom', flag: '🇬🇧', x: 402, y: 376, clients: 8, text: 'Product strategy & SaaS engineering.', region: 'Europe' },
-  { id: 'de', name: 'Germany', flag: '🇩🇪', x: 428, y: 388, clients: 3, text: 'Industrial ERP and AI integrations.', region: 'Europe' },
-  { id: 'fr', name: 'France', flag: '🇫🇷', x: 410, y: 400, clients: 3, text: 'Digital branding and SaaS studio.', region: 'Europe' },
-  { id: 'es', name: 'Spain', flag: '🇪🇸', x: 395, y: 420, clients: 2, text: 'E-commerce platform optimization.', region: 'Europe' },
-  { id: 'ae', name: 'United Arab Emirates', flag: '🇦🇪', x: 533, y: 468, clients: 5, text: 'Web3 & high-performance APIs.', region: 'Middle East' },
-  { id: 'in', name: 'India', flag: '🇮🇳', x: 600, y: 475, clients: 6, text: 'Enterprise software development partner.', region: 'Asia' },
-  { id: 'sg', name: 'Singapore', flag: '🇸🇬', x: 659, y: 527, clients: 7, text: 'Real-time logistics & logistics control towers.', region: 'Asia' },
-  { id: 'jp', name: 'Japan', flag: '🇯🇵', x: 715, y: 418, clients: 3, text: 'Automated CRM systems.', region: 'Asia' },
-  { id: 'au', name: 'Australia', flag: '🇦🇺', x: 730, y: 620, clients: 4, text: 'SaaS platforms & cloud architecture.', region: 'Oceania' },
-  { id: 'za', name: 'South Africa', flag: '🇿🇦', x: 465, y: 600, clients: 2, text: 'Mobile health care solutions.', region: 'Africa' },
-  { id: 'br', name: 'Brazil', flag: '🇧🇷', x: 265, y: 550, clients: 2, text: 'Agritech integrations & payment systems.', region: 'South America' },
-];
+const VIEWBOX = { x: 30.767, y: 241.591, w: 784.077, h: 458.627 };
 
 // SVG viewBox: 30.767 241.591 784.077 458.627 — convert map coordinates to container percentages.
 function getCoordinates(x: number, y: number) {
-  const left = ((x - 30.767) / 784.077) * 100;
-  const top = ((y - 241.591) / 458.627) * 100;
+  const left = ((x - VIEWBOX.x) / VIEWBOX.w) * 100;
+  const top = ((y - VIEWBOX.y) / VIEWBOX.h) * 100;
   return { left: `${left}%`, top: `${top}%` };
 }
 
 /** Static styles for the injected SVG: base land colour + highlighted client countries. */
-const BASE_MAP_CSS = `
+function baseMapCss(countries: ClientCountry[]) {
+  return `
   #world-map { width: 100%; height: 100%; }
   #world-map path {
     fill: #cbd5e1;
@@ -49,16 +38,25 @@ const BASE_MAP_CSS = `
     stroke-width: 0.8px;
     transition: fill 0.3s cubic-bezier(0.4, 0, 0.2, 1), stroke 0.3s cubic-bezier(0.4, 0, 0.2, 1);
   }
-${CLIENT_COUNTRIES.map((c) => `
+${countries.map((c) => `
   #world-map #${c.id}, #world-map g#${c.id} path, #world-map path[id="_${c.id}"] {
     fill: rgba(0, 82, 255, 0.15) !important;
     stroke: rgba(0, 82, 255, 0.5) !important;
     stroke-width: 1.2px !important;
   }`).join("")}
 `;
+}
 
-export function GlobalMap() {
+export function GlobalMap({ countries: input }: { countries: Country[] }) {
+  // Codes end up in CSS selectors, so only plain two-letter codes are accepted.
+  const base: ClientCountry[] = input
+    .map((c) => ({ id: c.code.trim().toLowerCase(), name: c.name, flag: c.flag, x: c.x, y: c.y, clients: c.clients, text: c.text, region: c.region }))
+    .filter((c) => /^[a-z]{2}$/.test(c.id));
+  const [auto, setAuto] = useState<Record<string, { x: number; y: number }>>({});
+  const mapRef = React.useRef<HTMLDivElement>(null);
   const [svgContent, setSvgContent] = useState<string>('');
+  const COUNTRIES = base
+    .map((c) => ({ ...c, x: c.x ?? auto[c.id]?.x ?? null, y: c.y ?? auto[c.id]?.y ?? null }));
   const [hoveredCountry, setHoveredCountry] = useState<string | null>(null);
   const [selectedCountry, setSelectedCountry] = useState<ClientCountry | null>(null);
 
@@ -76,6 +74,21 @@ export function GlobalMap() {
       .catch(() => setSvgContent(''));
   }, []);
 
+  // Markers without a manual position are placed at the centre of the country's shape.
+  useEffect(() => {
+    if (!svgContent || !mapRef.current) return;
+    const found: Record<string, { x: number; y: number }> = {};
+    for (const c of base) {
+      if (c.x !== null && c.y !== null) continue;
+      const el = mapRef.current.querySelector<SVGGraphicsElement>(`[id="${c.id}"], [id="_${c.id}"]`);
+      if (!el) continue;
+      const box = el.getBBox();
+      found[c.id] = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    }
+    setAuto(found);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- recompute only when the map loads
+  }, [svgContent]);
+
   // Handle country hover inside SVG
   const handleMouseOver = (e: React.MouseEvent<HTMLDivElement>) => {
     const target = e.target as SVGElement;
@@ -88,7 +101,7 @@ export function GlobalMap() {
         // Strip leading underscore if present in SVG ID
         const normalizedId = id.startsWith('_') ? id.substring(1) : id;
         // Only trigger hover state if the country is one of our active client locations
-        if (CLIENT_COUNTRIES.some((c) => c.id === normalizedId)) {
+        if (COUNTRIES.some((c) => c.id === normalizedId)) {
           setHoveredCountry(normalizedId);
         }
       }
@@ -114,9 +127,11 @@ export function GlobalMap() {
 
   // Get active country matching hover or selection
   const activeDetail =
-    CLIENT_COUNTRIES.find((c) => c.id === hoveredCountry) ||
+    COUNTRIES.find((c) => c.id === hoveredCountry) ||
     selectedCountry ||
-    CLIENT_COUNTRIES[0];
+    COUNTRIES[0];
+
+  if (!activeDetail) return null;
 
   return (
     <Section className="py-20 md:py-28 bg-[#f1f5f9] border-y border-slate-200/80 text-slate-900 relative overflow-hidden" id="global-presence">
@@ -125,7 +140,7 @@ export function GlobalMap() {
       <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[500px] h-[500px] bg-accent/5 rounded-full blur-[140px] pointer-events-none" />
 
       {/* Styled SVG inject CSS */}
-      <style dangerouslySetInnerHTML={{ __html: BASE_MAP_CSS + hoverStyleRule }} />
+      <style dangerouslySetInnerHTML={{ __html: baseMapCss(COUNTRIES) + hoverStyleRule }} />
 
       <div className="relative z-10">
         {/* Header */}
@@ -138,12 +153,12 @@ export function GlobalMap() {
           </Reveal>
           <Reveal delay={0.05}>
             <h2 className="font-display text-4xl font-semibold text-slate-900 sm:text-5xl tracking-tight mb-4">
-              Where ahamic software <span className="bg-gradient-to-r from-slate-900 via-accent to-blue-600 bg-clip-text text-transparent">runs the world</span>
+              Where our <span className="bg-gradient-to-r from-slate-900 via-accent to-blue-600 bg-clip-text text-transparent">clients are</span>
             </h2>
           </Reveal>
           <Reveal delay={0.1}>
             <p className="text-lg text-slate-600">
-              We design and engineer platforms powering industry leaders and fast-growing teams across multiple continents. Move your cursor or click on highlighted countries to explore.
+              We work with teams across borders, fully remote, from Dhaka. Hover or tap a highlighted country to explore.
             </p>
           </Reveal>
         </div>
@@ -153,6 +168,7 @@ export function GlobalMap() {
           {/* Map display */}
           <div className="lg:col-span-8 bg-white border border-slate-200/80 rounded-3xl p-4 md:p-8 relative flex flex-col justify-center items-center shadow-lg shadow-slate-900/5">
             <div 
+              ref={mapRef}
               className="relative w-full aspect-[784/459] select-none"
               onMouseOver={handleMouseOver}
               onMouseOut={handleMouseOut}
@@ -170,7 +186,8 @@ export function GlobalMap() {
               )}
 
               {/* Glowing interactive markers */}
-              {CLIENT_COUNTRIES.map((c) => {
+              {COUNTRIES.map((c) => {
+                if (c.x === null || c.y === null) return null;
                 const coords = getCoordinates(c.x, c.y);
                 const isHovered = hoveredCountry === c.id;
                 const isSelected = selectedCountry?.id === c.id;
@@ -209,7 +226,7 @@ export function GlobalMap() {
                         <span className="text-base">{c.flag}</span>
                         <span>{c.name}</span>
                         <span className="text-blue-300 bg-blue-500/20 px-1.5 py-0.5 rounded text-[10px]">
-                          {c.clients} {c.clients === 1 ? 'client' : 'clients'}
+                          {c.clients ?? 0} {c.clients === 1 ? 'client' : 'clients'}
                         </span>
                       </div>
                       {/* Arrow tail */}
@@ -248,14 +265,9 @@ export function GlobalMap() {
                     <UsersIcon className="w-4 h-4" />
                   </div>
                   <div>
-                    <div className="text-lg font-bold text-slate-900 leading-none">{activeDetail.clients}</div>
-                    <div className="text-[10px] text-slate-500 uppercase tracking-wider">Active Partners</div>
+                    <div className="text-lg font-bold text-slate-900 leading-none">{activeDetail.clients ?? '—'}</div>
+                    <div className="text-[10px] text-slate-500 uppercase tracking-wider">Clients</div>
                   </div>
-                </div>
-
-                <div className="flex items-center gap-1.5 text-xs text-accent font-semibold bg-blue-50 px-3 py-1.5 rounded-xl border border-blue-200">
-                  <SparklesIcon className="w-3.5 h-3.5 text-accent animate-spin-slow" />
-                  <span>Production Ready</span>
                 </div>
               </div>
             </div>
@@ -264,7 +276,7 @@ export function GlobalMap() {
             <div className="bg-white border border-slate-200/80 rounded-3xl p-6 flex-1 flex flex-col min-h-[250px] shadow-lg shadow-slate-900/5">
               <h4 className="text-xs font-semibold text-slate-400 uppercase tracking-widest mb-4">Active Regions</h4>
               <div className="overflow-y-auto h-0 flex-grow pr-1 custom-scrollbar space-y-1">
-                {CLIENT_COUNTRIES.map((c) => {
+                {COUNTRIES.map((c) => {
                   const isHovered = hoveredCountry === c.id;
                   const isSelected = selectedCountry?.id === c.id;
 
@@ -287,7 +299,7 @@ export function GlobalMap() {
                       <span className={`text-xs font-mono px-2 py-0.5 rounded-full ${
                         isHovered || isSelected ? 'bg-accent text-white' : 'bg-slate-100 border border-slate-200 text-slate-600'
                       }`}>
-                        {c.clients} P
+                        {c.clients ?? 0}
                       </span>
                     </button>
                   );

@@ -1,72 +1,73 @@
-# Ahamic Solutions — Next.js 16
+# Ahamic Solutions — website + admin dashboard
 
-This project was migrated from a Vite + React Router SPA to **Next.js 16** (App Router).
+Next.js 16 (App Router) · MongoDB · Cloudinary · JWT sessions.
 
-## What changed
+Every piece of content on the public site — services, projects, team, pricing, testimonials,
+FAQs, blog, careers, clients, map, legal pages and all site settings — is stored in MongoDB
+and edited at **`/admin-dashboard`**. Form submissions are saved as **Leads**.
 
-- **Routing**: `react-router-dom` (`BrowserRouter`, `Routes`, `Route`) replaced by the Next.js App Router file-system routing under `app/`.
-  - `/` → `app/page.tsx`
-  - `/about` → `app/about/page.tsx`
-  - `/services` → `app/services/page.tsx`
-  - `/services/:slug` → `app/services/[slug]/page.tsx` (server component, async `params`, `generateStaticParams` for full static generation)
-  - `/portfolio` → `app/portfolio/page.tsx`
-  - `/portfolio/:slug` → `app/portfolio/[slug]/page.tsx` (server component, async `params`, `generateStaticParams`)
-  - `/pricing` → `app/pricing/page.tsx`
-  - `/contact` → `app/contact/page.tsx`
-  - `/book` → `app/book/page.tsx`
-  - `/blog` → `app/blog/page.tsx`
-  - `/careers` → `app/careers/page.tsx`
-  - `/legal/:doc` → `app/legal/[doc]/page.tsx` (server component, async `params`, `generateStaticParams`)
-  - `/thank-you` → `app/thank-you/page.tsx`
-  - `*` (404) → `app/not-found.tsx`
-- **`<Link to="...">`** → **`<Link href="...">`** using `next/link`.
-- **`useNavigate()`** → **`useRouter()`** from `next/navigation` (`navigate(path)` → `router.push(path)`).
-- **`useParams()`** → dynamic routes now receive `params` (a `Promise` in Next 16) directly as a page prop, so pages are server components — no client hook needed.
-- **`useLocation()`** → **`usePathname()`** from `next/navigation`.
-- The old `App.tsx` + `Layout.tsx` (BrowserRouter + page-transition wrapper) became `app/layout.tsx` (root layout) plus a small client component `components/layout/PageTransition.tsx` that keeps the original `framer-motion` fade/slide transition between route changes.
-- Any component using hooks, `framer-motion`, or event handlers is marked `'use client'`; purely presentational components remain Server Components for a smaller client bundle.
-- `src/index.css` → `app/globals.css` (unchanged Tailwind + custom CSS).
-- Vite/`react-router-dom` dependencies removed; `next`, updated `react`/`react-dom` (v19) added.
+## Setup
 
-## Getting started
+1. `npm ci`
+2. Copy `.env.example` to `.env.local` and fill in:
+   - `MONGODB_URI` — e.g. a free [MongoDB Atlas](https://www.mongodb.com/atlas) cluster
+   - `JWT_SECRET` — 32+ random characters (`node -e "console.log(require('crypto').randomBytes(48).toString('base64'))"`)
+   - `ADMIN_EMAIL`, `ADMIN_NAME`, `ADMIN_PASSWORD` — your first owner account
+   - `CLOUDINARY_*` — for image uploads
+3. `npm run seed` — creates indexes, loads the starting content and your owner account.
+   Safe to re-run: it never overwrites existing content. **Remove `ADMIN_PASSWORD` afterwards.**
+4. `npm run dev`, then sign in at <http://localhost:3000/admin-dashboard>.
 
-```bash
-npm ci
-npm run dev
-```
+On your host (e.g. Vercel) set the same variables (without `ADMIN_*`) plus `NEXT_PUBLIC_SITE_URL`.
+The database must be reachable at build time: public pages are pre-rendered from it.
 
-Open [http://localhost:3000](http://localhost:3000).
+Placeholder content from the old site (team, testimonials, map numbers, pricing, jobs, blog drafts)
+is seeded **unpublished** — edit it with real information, then publish.
 
-## Forms (contact, booking, newsletter)
+## How it fits together
 
-Submissions are emailed to the team by a server action (`app/actions/forms.ts`) using [Resend](https://resend.com).
-Copy `.env.example` to `.env.local` (and add the same variables on your hosting provider):
+| Piece | Where |
+| --- | --- |
+| Content model (fields of every collection + settings) | `lib/content/registry.ts` — the single source of truth |
+| Validation (built from the registry, Zod) | `lib/server/validation.ts` |
+| Public data access (published only) | `lib/data.ts` |
+| Admin Server Actions | `app/actions/admin/*` |
+| Public form actions (contact, booking, newsletter) | `app/actions/forms.ts` |
+| Dashboard UI | `app/admin-dashboard`, `components/admin` |
+| Seed content | `scripts/seed-data.ts` |
 
-| Variable | Required | Purpose |
-| --- | --- | --- |
-| `RESEND_API_KEY` | yes | API key from resend.com |
-| `CONTACT_TO_EMAIL` | no | Inbox that receives submissions (defaults to `SITE.email` in `constants/site.ts`) |
-| `CONTACT_FROM_EMAIL` | no | Sender on a domain verified in Resend, e.g. `Ahamic Website <hello@ahamicsolutions.com>` |
+**Adding a field:** add it to the collection in `registry.ts` (the form, validation and storage
+follow automatically), then show it on the public page.
 
-Without `RESEND_API_KEY` the forms show visitors an error with the email address to write to, and the server logs that the message was not delivered — nothing is silently lost.
+Public pages are static. Saving anything in the dashboard calls `revalidatePath('/', 'layout')`,
+so the next visitor sees the change; there is no rebuild or redeploy.
 
-## Editing content
+## Security
 
-Most copy lives in `constants/site.ts` (services, projects, stats, FAQs, pricing, contact details). Images are registered with their dimensions in `constants/images.ts`. The hero mosaic's stat cards read from `STATS`, so they always match the Stats section.
+- **Sessions:** JWT (HS256, `jose`) in an `httpOnly`, `SameSite=Strict`, `Secure` (`__Host-`) cookie, 8 hours.
+- **Three layers of checks:** `proxy.ts` verifies the token on every dashboard request; the dashboard
+  layout and **every Server Action** call `requireAdmin()`, which also checks the database. A disabled
+  admin or a revoked token is rejected immediately.
+- **Revocation:** each admin has a `tokenVersion`; changing a password, "Sign out everywhere",
+  disabling or resetting an admin bumps it and invalidates their old tokens.
+- **Passwords:** bcrypt (cost 12), min. 10 characters with letters and numbers.
+- **Brute force:** login is rate-limited per account (5 / 15 min) and per IP (20 / 15 min), stored in
+  MongoDB so it holds across serverless instances. Unknown emails take the same time as wrong passwords.
+- **Input:** every write is validated against the registry (unknown fields stripped, lengths capped,
+  only `https:`/`mailto:`/`tel:`/relative URLs, image URLs must be on our Cloudinary account).
+  Markdown is rendered without raw HTML; JSON-LD is escaped.
+- **Uploads:** signed, direct browser → Cloudinary uploads (images only, 10 MB max, fixed folder).
+  Replaced or deleted images are removed from Cloudinary.
+- **Roles:** *owner* (everything, including managing admins) and *admin* (content and leads).
+- **Audit log:** sign-ins, failed sign-ins and every change are listed on the dashboard overview (kept 180 days).
+- The dashboard is `noindex`, `no-store`, not frameable, and disallowed in `robots.txt`.
+
+Locked out? `ADMIN_PASSWORD='new-password-123' npm run admin:reset -- you@example.com`
 
 ## Checks
 
 ```bash
-npx tsc --noEmit   # types
-npm run lint       # ESLint (eslint.config.mjs)
-npm run build      # production build
-```
-
-## Build
-
-```bash
+npm run typecheck
+npm run lint
 npm run build
-npm run start
 ```
-
-All static pages (including every service, portfolio, and legal-doc detail page) are pre-rendered at build time.

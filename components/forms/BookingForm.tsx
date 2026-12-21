@@ -7,7 +7,6 @@ import { submitBooking, type FormState } from '../../app/actions/forms';
 import { FormError, Honeypot, inputClass, submitWithoutReset } from '../shared/FormBits';
 import { cn } from '../../lib/cn';
 
-const times = ['9:00 AM', '10:30 AM', '1:00 PM', '2:30 PM', '4:00 PM'];
 const initial: FormState = { status: 'idle' };
 
 /** The next `count` working days (Sun–Thu are working days in Bangladesh; Fri/Sat skipped), starting tomorrow. */
@@ -30,13 +29,14 @@ const noSubscribe = () => () => {};
 const getDays = () => cachedDays ??= nextWorkingDays(5);
 const getServerDays = () => null;
 
-export function BookingForm() {
+export function BookingForm({ times }: { times: string[] }) {
   const router = useRouter();
   const [state, action, pending] = useActionState(submitBooking, initial);
   const days = useSyncExternalStore(noSubscribe, getDays, getServerDays) ?? [];
   const [pickedDay, setDay] = useState('');
   const day = pickedDay || days[0] || '';
-  const [time, setTime] = useState(times[1]);
+  const [pickedTime, setTime] = useState('');
+  const time = pickedTime || times[0] || '';
 
   useEffect(() => {
     if (state.status === 'success') router.push('/thank-you');

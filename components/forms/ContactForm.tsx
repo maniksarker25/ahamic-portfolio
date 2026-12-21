@@ -6,10 +6,9 @@ import { ArrowUpRightIcon, Loader2Icon } from 'lucide-react';
 import { submitContact, type FormState } from '../../app/actions/forms';
 import { FormError, Honeypot, inputClass, submitWithoutReset } from '../shared/FormBits';
 
-const budgets = ['< $25k', '$25k – $75k', '$75k – $150k', '$150k+'];
 const initial: FormState = { status: 'idle' };
 
-export function ContactForm() {
+export function ContactForm({ budgets }: { budgets: string[] }) {
   const router = useRouter();
   const [state, action, pending] = useActionState(submitContact, initial);
 
@@ -27,12 +26,13 @@ export function ContactForm() {
         <Field id="phone" label="Phone (optional)" type="tel" placeholder="+880 1XXX-XXXXXX" autoComplete="tel" />
       </div>
 
+      {budgets.length > 0 &&
       <fieldset className="mt-6">
         <legend className="mb-2 text-sm font-medium text-ink">Budget range</legend>
         <div className="flex flex-wrap gap-2">
           {budgets.map((b, i) =>
           <label key={b} className="cursor-pointer">
-              <input type="radio" name="budget" value={b} defaultChecked={i === 1} className="peer sr-only" />
+              <input type="radio" name="budget" value={b} defaultChecked={i === 0} className="peer sr-only" />
               <span className="inline-block rounded-full border border-border bg-surface px-4 py-2 text-sm text-muted transition-colors peer-checked:border-accent peer-checked:bg-accent/15 peer-checked:text-ink peer-focus-visible:ring-2 peer-focus-visible:ring-accent">
                 {b}
               </span>
@@ -40,6 +40,7 @@ export function ContactForm() {
           )}
         </div>
       </fieldset>
+      }
 
       <div className="mt-6">
         <label htmlFor="message" className="mb-2 block text-sm font-medium text-ink">

@@ -1,11 +1,24 @@
 import React from 'react';
 import Link from 'next/link';
+import Image from 'next/image';
+import type { ImageValue } from '../../lib/content/types';
 
-export function Logo({ compact = false, variant = 'light' }: { compact?: boolean; variant?: 'light' | 'dark' }) {
+type LogoProps = { compact?: boolean; variant?: 'light' | 'dark'; image?: ImageValue | null; siteName?: string };
+
+/** Uploaded logo (Admin → Settings) when set, otherwise the built-in brand mark. */
+export function Logo({ compact = false, variant = 'light', image, siteName = 'Ahamic Solutions' }: LogoProps) {
   const isDark = variant === 'dark';
 
+  if (image) {
+    return (
+      <Link href="/" className="inline-flex items-center" aria-label={`${siteName} home`}>
+        <Image src={image.url} alt={image.alt || siteName} width={image.width} height={image.height} priority className="h-10 w-auto" />
+      </Link>
+    );
+  }
+
   return (
-    <Link href="/" className="group inline-flex items-center gap-3.5" aria-label="Ahamic Solutions home">
+    <Link href="/" className="group inline-flex items-center gap-3.5" aria-label={`${siteName} home`}>
       <span className="relative flex items-center">
         <svg width="42" height="42" viewBox="0 0 110 90" fill="none" aria-hidden="true" className="transition-transform group-hover:scale-105">
           <defs>
