@@ -4,18 +4,16 @@ import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import {
-  admins, endSession, hashPassword, PASSWORD_MIN, requireAdmin, requireOwner, startSession, verifyPassword
+  admins, endSession, hashPassword, requireAdmin, requireOwner, startSession, verifyPassword
 } from '@/lib/server/session';
+import { issueAdminToken, revokeAdminTokens, setPasswordUrl } from '@/lib/server/admin-tokens';
+import { passwordSchema as password, sendInviteEmail, sendResetEmail } from '@/lib/server/admin-mail';
 import { toObjectId } from '@/lib/server/serialize';
 import { hit } from '@/lib/server/rate-limit';
 import { logActivity } from '@/lib/server/activity';
 
-export type FormResult = { ok?: boolean; error?: string; message?: string };
-
-const password = z.string()
-  .min(PASSWORD_MIN, `Use at least ${PASSWORD_MIN} characters.`)
-  .max(200)
-  .refine((p) => /[a-zA-Z]/.test(p) && /[0-9]/.test(p), 'Use both letters and numbers.');
+/** `link` is set only when an email couldn't be sent, so the owner can share it privately instead. */
+export type FormResult = { ok?: boolean; error?: string; message?: string; link?: string };
 
 /* ── Own account ─────────────────────────────────────────────────────────── */
 
@@ -70,26 +68,58 @@ export async function createAdmin(_prev: FormResult, fd: FormData): Promise<Form
   const parsed = z.object({
     name: z.string().trim().min(1, 'Enter a name.').max(80),
     email: z.string().trim().toLowerCase().max(200).pipe(z.email('Enter a valid email.')),
-    password,
     role: z.enum(['admin', 'owner'])
-  }).safeParse({ name: fd.get('name'), email: fd.get('email'), password: fd.get('password'), role: fd.get('role') });
+  }).safeParse({ name: fd.get('name'), email: fd.get('email'), role: fd.get('role') });
   if (!parsed.success) return { error: parsed.error.issues[0].message };
+  if (!(await hit(`invite:${me.id}`, 20, 60 * 60)).ok) return { error: 'Too many invites in the last hour. Please wait a while.' };
 
   const col = await admins();
   if (await col.findOne({ email: parsed.data.email })) return { error: 'An admin with this email already exists.' };
 
-  await col.insertOne({
-    email: parsed.data.email,
-    name: parsed.data.name,
-    role: parsed.data.role,
-    passwordHash: await hashPassword(parsed.data.password),
+  // No password yet: the new admin chooses it from the emailed one-time link.
+  const { insertedId } = await col.insertOne({
+    ...parsed.data,
+    passwordHash: '',
     tokenVersion: 0,
     active: true,
-    createdAt: new Date()
+    createdAt: new Date(),
+    invitedAt: new Date(),
+    invitedBy: me.email
   });
-  await logActivity(me, 'admins.create', parsed.data.email);
+  const raw = await issueAdminToken(insertedId, 'invite');
+  const sent = await sendInviteEmail(parsed.data, me.name, raw);
+  await logActivity(me, sent ? 'admins.invite' : 'admins.invite_email_failed', parsed.data.email);
   revalidatePath('/admin-dashboard/admins');
-  return { ok: true, message: `${parsed.data.name} can now sign in.` };
+
+  return sent
+    ? { ok: true, message: `Invitation sent to ${parsed.data.email}. The link expires in 48 hours.` }
+    : { ok: true, message: `${parsed.data.name} was added, but the invitation email could not be sent. Share this one-time link with them privately (it expires in 48 hours):`, link: setPasswordUrl(raw) };
+}
+
+/**
+ * Emails an admin a one-time link: a fresh invite if they never set a password, otherwise a
+ * password reset. Their current password keeps working until the link is used.
+ */
+export async function sendAccessLink(id: string): Promise<FormResult> {
+  const me = await requireOwner();
+  const objectId = toObjectId(id);
+  if (!objectId) return { error: 'Admin not found.' };
+  if (!(await hit(`invite:${me.id}`, 20, 60 * 60)).ok) return { error: 'Too many emails in the last hour. Please wait a while.' };
+
+  const admin = await (await admins()).findOne({ _id: objectId });
+  if (!admin) return { error: 'Admin not found.' };
+  if (!admin.active) return { error: 'Enable this admin first.' };
+
+  const invite = !admin.passwordHash;
+  const raw = await issueAdminToken(admin._id, invite ? 'invite' : 'reset');
+  const sent = invite ? await sendInviteEmail(admin, me.name, raw) : await sendResetEmail(admin, raw);
+  await logActivity(me, invite ? 'admins.reinvite' : 'admins.reset_link', admin.email);
+
+  const what = invite ? 'invitation' : 'password reset link';
+  const expires = invite ? '48 hours' : '1 hour';
+  return sent
+    ? { ok: true, message: `A new ${what} was sent to ${admin.email}. It expires in ${expires}.` }
+    : { ok: true, message: `The email could not be sent. Share this one-time ${what} with ${admin.email} privately (it expires in ${expires}):`, link: setPasswordUrl(raw) };
 }
 
 async function lastActiveOwner(excludingId: string) {
@@ -106,6 +136,7 @@ export async function setAdminActive(id: string, active: boolean): Promise<FormR
 
   // Deactivating also revokes their sessions.
   await (await admins()).updateOne({ _id: objectId }, { $set: { active }, $inc: { tokenVersion: 1 } });
+  if (!active) await revokeAdminTokens(objectId); // a pending invite/reset link stops working too
   await logActivity(me, active ? 'admins.activate' : 'admins.deactivate', id);
   revalidatePath('/admin-dashboard/admins');
   return { ok: true };
@@ -119,23 +150,8 @@ export async function deleteAdmin(id: string): Promise<FormResult> {
   if (await lastActiveOwner(id)) return { error: 'At least one active owner is required.' };
 
   const deleted = await (await admins()).findOneAndDelete({ _id: objectId });
+  await revokeAdminTokens(objectId);
   await logActivity(me, 'admins.delete', deleted?.email ?? id);
   revalidatePath('/admin-dashboard/admins');
   return { ok: true };
-}
-
-export async function resetAdminPassword(id: string, newPassword: string): Promise<FormResult> {
-  const me = await requireOwner();
-  const objectId = toObjectId(id);
-  const parsed = password.safeParse(newPassword);
-  if (!objectId) return { error: 'Admin not found.' };
-  if (!parsed.success) return { error: parsed.error.issues[0].message };
-
-  const res = await (await admins()).updateOne(
-    { _id: objectId },
-    { $set: { passwordHash: await hashPassword(parsed.data) }, $inc: { tokenVersion: 1 } }
-  );
-  if (!res.matchedCount) return { error: 'Admin not found.' };
-  await logActivity(me, 'admins.reset_password', id);
-  return { ok: true, message: 'Password reset. They have been signed out everywhere.' };
 }

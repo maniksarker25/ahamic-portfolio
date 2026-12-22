@@ -1,6 +1,7 @@
 'use server';
 
 import { getCollectionHandle, SYSTEM } from '@/lib/server/mongo';
+import { emailConfigured, sendEmail } from '@/lib/server/email';
 import { clientIp } from '@/lib/server/session';
 import { hit } from '@/lib/server/rate-limit';
 import { getSettings } from '@/lib/data';
@@ -52,33 +53,20 @@ async function saveLead(input: LeadInput) {
 }
 
 async function notify(leadId: unknown, subject: string, replyTo: string, body: Record<string, string>) {
-  const apiKey = process.env.RESEND_API_KEY;
-  if (!apiKey) return;
+  if (!emailConfigured()) return;
   const settings = await getSettings();
   const to = settings.notifyEmail || settings.email;
   if (!to) return;
 
   const lines = Object.entries(body).filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`);
-  try {
-    const res = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        from: process.env.CONTACT_FROM_EMAIL || `${settings.siteName} Website <onboarding@resend.dev>`,
-        to: [to],
-        reply_to: replyTo,
-        subject,
-        text: `${lines.join('\n\n')}\n\n— Saved in the admin dashboard under Leads.`
-      })
-    });
-    if (!res.ok) {
-      console.error(`[forms] Resend responded ${res.status} for "${subject}"`);
-      return;
-    }
-    await (await getCollectionHandle(SYSTEM.leads)).updateOne({ _id: leadId as never }, { $set: { emailed: true } });
-  } catch (err) {
-    console.error(`[forms] Failed to reach Resend for "${subject}"`, err);
-  }
+  const sent = await sendEmail({
+    to,
+    replyTo,
+    subject,
+    fromName: `${settings.siteName} Website`,
+    text: `${lines.join('\n\n')}\n\n— Saved in the admin dashboard under Leads.`
+  });
+  if (sent) await (await getCollectionHandle(SYSTEM.leads)).updateOne({ _id: leadId as never }, { $set: { emailed: true } });
 }
 
 async function failure(): Promise<FormState> {

@@ -59,10 +59,17 @@ so the next visitor sees the change; there is no rebuild or redeploy.
 - **Uploads:** signed, direct browser → Cloudinary uploads (images only, 10 MB max, fixed folder).
   Replaced or deleted images are removed from Cloudinary.
 - **Roles:** *owner* (everything, including managing admins) and *admin* (content and leads).
+- **Invites and password resets:** owners invite admins by email; nobody else ever knows their password.
+  Each email carries a one-time link (invite: 48 h, reset: 1 h) plus the dashboard address. Only a
+  SHA-256 of the token is stored; it is deleted when used, replaced when a new link is issued, and
+  revoked when the admin is disabled or deleted. Using a link signs out the admin's other sessions.
+  "Forgot password?" answers identically for unknown emails and is rate-limited. Links are built from
+  `NEXT_PUBLIC_SITE_URL`, never from the request's Host header.
 - **Audit log:** sign-ins, failed sign-ins and every change are listed on the dashboard overview (kept 180 days).
 - The dashboard is `noindex`, `no-store`, not frameable, and disallowed in `robots.txt`.
 
-Locked out? `ADMIN_PASSWORD='new-password-123' npm run admin:reset -- you@example.com`
+Locked out? Use **Forgot your password?** on the sign-in page (needs email set up), or from a terminal:
+`ADMIN_PASSWORD='new-password-123' npm run admin:reset -- you@example.com`
 
 ## Checks
 

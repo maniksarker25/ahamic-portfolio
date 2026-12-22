@@ -10,8 +10,11 @@ import { SESSION_COOKIE, sessionCookieOptions, signSession, verifySession } from
 export type AdminDoc = {
   email: string;
   name: string;
+  /** Empty until an invited admin sets their password from the emailed link. */
   passwordHash: string;
   role: 'owner' | 'admin';
+  invitedAt?: Date;
+  invitedBy?: string;
   tokenVersion: number;
   active: boolean;
   createdAt: Date;
@@ -30,8 +33,12 @@ export function hashPassword(password: string) {
   return bcrypt.hash(password, BCRYPT_COST);
 }
 
+/**
+ * An empty or missing hash (unknown email, or an invited admin who hasn't set a password
+ * yet) never matches — but bcrypt still runs against a dummy hash, so timing is the same.
+ */
 export async function verifyPassword(password: string, hash: string | undefined) {
-  const ok = await bcrypt.compare(password, hash ?? await (dummyHash ??= bcrypt.hash('not-a-real-password', BCRYPT_COST)));
+  const ok = await bcrypt.compare(password, hash || await (dummyHash ??= bcrypt.hash('not-a-real-password', BCRYPT_COST)));
   return Boolean(hash) && ok;
 }
 

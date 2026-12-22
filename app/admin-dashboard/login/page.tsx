@@ -1,5 +1,7 @@
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { LoginForm } from '@/components/admin/LoginForm';
+import { AuthShell } from '@/components/admin/AuthShell';
 import { getCurrentAdmin } from '@/lib/server/session';
 
 export const metadata = { title: 'Sign in' };
@@ -9,15 +11,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
   const { next } = await searchParams;
 
   return (
-    <main className="flex min-h-screen items-center justify-center px-4 py-12">
-      <div className="w-full max-w-sm">
-        <div className="mb-8 text-center">
-          <p className="font-display text-2xl font-semibold text-slate-900">Ahamic <span className="text-blue-600">Admin</span></p>
-          <p className="mt-2 text-sm text-slate-500">Sign in to manage the website.</p>
-        </div>
-        <LoginForm next={typeof next === 'string' ? next : undefined} />
-        <p className="mt-6 text-center text-xs text-slate-400">Forgot your password? Ask the site owner to reset it.</p>
-      </div>
-    </main>
+    <AuthShell
+      subtitle="Sign in to manage the website."
+      footer={<Link href="/admin-dashboard/forgot-password" className="font-medium text-blue-600 hover:underline">Forgot your password?</Link>}>
+      <LoginForm next={typeof next === 'string' ? next : undefined} />
+    </AuthShell>
   );
 }

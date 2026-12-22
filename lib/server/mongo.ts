@@ -53,7 +53,8 @@ export const SYSTEM = {
   admins: 'admins',
   leads: 'leads',
   rateLimits: 'rate_limits',
-  activity: 'activity'
+  activity: 'activity',
+  adminTokens: 'admin_tokens'
 } as const;
 
 export const SETTINGS_ID = 'site';
@@ -72,6 +73,10 @@ async function ensureIndexes(db: Db) {
     db.collection(SYSTEM.leads).createIndex({ status: 1, createdAt: -1 }),
     db.collection(SYSTEM.rateLimits).createIndex({ key: 1 }, { unique: true }),
     db.collection(SYSTEM.rateLimits).createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+    // One-time invite / password-reset links: looked up by hash, removed once expired.
+    db.collection(SYSTEM.adminTokens).createIndex({ tokenHash: 1 }, { unique: true }),
+    db.collection(SYSTEM.adminTokens).createIndex({ adminId: 1 }),
+    db.collection(SYSTEM.adminTokens).createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
     // Activity log keeps 180 days.
     db.collection(SYSTEM.activity).createIndex({ createdAt: 1 }, { expireAfterSeconds: 60 * 60 * 24 * 180 })
   );

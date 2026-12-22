@@ -7,13 +7,16 @@ import { SESSION_COOKIE, verifySession } from './lib/auth/token';
  * every dashboard page and every admin Server Action also calls requireAdmin(), which
  * re-checks the database (deactivated admins, revoked tokens). Never rely on this alone.
  */
+/** Pages reachable without a session: sign-in, and the one-time-link password pages. */
+const PUBLIC_PATHS = new Set(['/admin-dashboard/login', '/admin-dashboard/forgot-password', '/admin-dashboard/set-password']);
+
 export async function proxy(request: NextRequest) {
   const { pathname, search } = request.nextUrl;
-  const isLogin = pathname === '/admin-dashboard/login';
+  const isPublic = PUBLIC_PATHS.has(pathname);
   const session = await verifySession(request.cookies.get(SESSION_COOKIE)?.value);
 
   let response: NextResponse;
-  if (!session && !isLogin) {
+  if (!session && !isPublic) {
     const url = new URL('/admin-dashboard/login', request.url);
     if (pathname !== '/admin-dashboard') url.searchParams.set('next', pathname + search);
     response = NextResponse.redirect(url);
@@ -29,6 +32,8 @@ export async function proxy(request: NextRequest) {
   response.headers.set('X-Robots-Tag', 'noindex, nofollow');
   response.headers.set('Cache-Control', 'private, no-store');
   response.headers.set('X-Frame-Options', 'DENY');
+  // Set-password links carry a secret token in the URL: never leak it to another site.
+  response.headers.set('Referrer-Policy', 'no-referrer');
   return response;
 }
 
